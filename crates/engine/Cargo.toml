@@ -1,0 +1,50 @@
+[package]
+name = "vandelay-engine"
+description = "JMAP account migration engine"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+publish = false
+
+[features]
+default = ["bundled-sqlite"]
+bundled-sqlite = ["rusqlite/bundled"]
+
+[dependencies]
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+indexmap.workspace = true
+rusqlite.workspace = true
+blake3.workspace = true
+time.workspace = true
+url.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+crossbeam-channel.workspace = true
+encodify.workspace = true
+mail-parser.workspace = true
+calcard.workspace = true
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+aws-lc-rs.workspace = true
+zeroize.workspace = true
+regex.workspace = true
+flate2.workspace = true
+quick-xml.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+hashify.workspace = true
+memchr.workspace = true
+psl.workspace = true
+smallvec.workspace = true
+
+[dev-dependencies]
+mockito.workspace = true
+tempfile.workspace = true
+rasn.workspace = true
+rasn-ldap.workspace = true
+
+[lints]
+workspace = true

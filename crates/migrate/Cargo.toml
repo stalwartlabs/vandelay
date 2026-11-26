@@ -1,0 +1,46 @@
+[package]
+name = "vandelay-migrate"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+publish = false
+
+[features]
+synthetic = ["vandelay-connect/synthetic"]
+
+[dependencies]
+vandelay-engine.workspace = true
+vandelay-stalwart.workspace = true
+vandelay-connect.workspace = true
+hashify.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zeroize.workspace = true
+age.workspace = true
+regex.workspace = true
+regex-syntax.workspace = true
+memchr.workspace = true
+url.workspace = true
+ureq.workspace = true
+time.workspace = true
+argon2.workspace = true
+aws-lc-rs.workspace = true
+blake3.workspace = true
+crossbeam-channel.workspace = true
+encodify.workspace = true
+rusqlite.workspace = true
+toml.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[dev-dependencies]
+mockito.workspace = true
+rustls.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

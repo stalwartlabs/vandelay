@@ -1,0 +1,44 @@
+[package]
+name = "vandelay-connect"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+publish = false
+
+[features]
+synthetic = ["dep:pwhash", "dep:sha2"]
+
+[dependencies]
+vandelay-engine.workspace = true
+vandelay-stalwart.workspace = true
+csv.workspace = true
+blake3.workspace = true
+encodify.workspace = true
+hashify.workspace = true
+hickory-proto.workspace = true
+memchr.workspace = true
+pwhash = { workspace = true, optional = true }
+quick-xml.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+sha2 = { workspace = true, optional = true }
+smallvec.workspace = true
+thiserror.workspace = true
+time.workspace = true
+ureq.workspace = true
+url = { workspace = true, features = ["serde"] }
+zeroize.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["process"] }
+
+[dev-dependencies]
+mockito.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

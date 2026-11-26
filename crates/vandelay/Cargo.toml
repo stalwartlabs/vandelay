@@ -1,0 +1,50 @@
+[package]
+name = "vandelay"
+description = "JMAP account migration utility"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "../../README.md"
+
+[package.metadata.wix]
+upgrade-guid = "5C8148E7-34A9-4216-A802-FFB8345AECC4"
+path-guid = "FA9E97EB-5E5C-4809-9018-9DC1EDB0E93D"
+license = false
+eula = false
+
+[[bin]]
+name = "vandelay"
+path = "src/main.rs"
+
+[features]
+default = ["tui", "web"]
+tui = ["dep:vandelay-tui"]
+web = ["dep:vandelay-web"]
+synthetic = ["vandelay-migrate/synthetic", "vandelay-web?/synthetic"]
+
+[dependencies]
+vandelay-engine.workspace = true
+vandelay-migrate.workspace = true
+vandelay-tui = { workspace = true, optional = true }
+clap.workspace = true
+ctrlc.workspace = true
+hashify.workspace = true
+num_cpus.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+terminal_size.workspace = true
+time.workspace = true
+url.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(not(windows))'.dependencies]
+vandelay-web = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+signal-hook.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,48 @@
+[package]
+name = "vandelay-web"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+publish = false
+
+[features]
+synthetic = ["vandelay-migrate/synthetic"]
+
+[dependencies]
+vandelay-engine.workspace = true
+vandelay-connect.workspace = true
+vandelay-migrate.workspace = true
+vandelay-stalwart.workspace = true
+axum.workspace = true
+aws-lc-rs.workspace = true
+blake3.workspace = true
+clap.workspace = true
+crossbeam-channel.workspace = true
+encodify.workspace = true
+futures-core.workspace = true
+hashify.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+serde.workspace = true
+maud.workspace = true
+pulldown-cmark.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+url.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true
+scraper.workspace = true
+tempfile.workspace = true
+tower.workspace = true
+tokio = { workspace = true, features = ["test-util", "io-util"] }
+
+[lints]
+workspace = true

@@ -3,7 +3,7 @@
 <h3 align="center">
   The JMAP importer-exporter
   <br/>
-  <sub>One-shot account migration and backup across JMAP, IMAP, CalDAV, CardDAV, WebDAV, ManageSieve, Maildir, Google Takeout and Microsoft Exchange.</sub>
+  <sub>Migrate whole mail servers or single accounts to Stalwart, with zero downtime or in one shot, from Dovecot, Zimbra, Exchange, Microsoft 365, Google Workspace, any IMAP server and more.</sub>
 </h3>
 
 <br>
@@ -19,11 +19,10 @@
   &nbsp;
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-blue?style=flat-square" alt="platforms">
   &nbsp;
-  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%2FApache--2.0-blue?style=flat-square" alt="license"></a>
+  <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPL_v3-blue.svg?label=license&style=flat-square" alt="License: AGPL v3"></a>
 </p>
 
 <br>
-
 <table>
 <tr>
 <td>
@@ -44,30 +43,38 @@
 
 ## About
 
-Vandelay is a one-shot account-migration utility for JMAP, the JMAP analogue of `imapsync` generalised to every JMAP data type (mail, contacts, calendars, identities, sieve scripts, file storage). It imports an account from a wide range of source protocols into a local SQLite "archive", then exports that archive into a target JMAP server. Import and export never talk to each other, only to the SQLite archive. One archive holds exactly one account.
+Vandelay migrates mail systems to [Stalwart](https://stalw.art). It discovers the accounts of the source server, creates them on Stalwart with their domains, aliases, groups, lists, passwords and DKIM keys, copies their mail, folders, Sieve scripts, calendars, contacts and files, keeps the copy current until the cutover, switches users over and verifies the result. The source is only ever read.
 
-Because the archive is a self-contained SQLite file that fully describes one account, vandelay doubles as a per-account backup tool: run an import on a schedule to capture a fresh snapshot, keep the resulting SQLite file as your backup, and restore it later by running an export against a JMAP target.
+Two cutover strategies are available:
 
-## Features
+- **Zero downtime:** accounts switch one at a time behind the [Stalwart proxy](https://stalw.art/docs/cluster/proxy/), while the old server keeps serving the rest. Users keep their server name and notice one brief reconnection.
+- **One shot:** every account is copied while users keep working on the old server, then each domain moves at once with an MX change, followed by a final pass.
 
-- **Many source protocols:**
-    - JMAP
-    - IMAP
-    - CalDAV
-    - CardDAV
-    - WebDAV
-    - ManageSieve
-    - Maildir++
-    - Google Takeout
-    - Microsoft Exchange Server (on-premises) via EWS
-    - Microsoft Exchange Online via Graph
-- **One target protocol:** JMAP, with type-by-type stateless re-matching on every run.
-- **Convergent:** Re-running an interrupted import or export picks up where it left off without bookkeeping flags.
-- **Multi-threaded, no async runtime:** Blocking HTTP with per-server concurrency caps respected automatically.
-- **Content-addressed blobs:** Emails, sieve scripts and file-storage payloads are stored once by BLAKE3 hash and deduplicated across the archive.
-- **Dry-run everywhere:** Every command supports `--dry-run` to compute the full plan without writing.
-- **Source-change protection:** An archive remembers which account it was filled from; pointing it at a different one fails unless explicitly permitted.
-- **Read-only inspection:** A built-in `inspect` command dumps any object type from an archive for verification.
+Every migration can be driven from a web interface, a terminal interface or the command line, and all three work on the same project.
+
+![Vandelay web interface: the Run dashboard of a whole-server migration after the first copy](assets/screenshot.png)
+
+The full documentation is at **[stalw.art/docs/migration](https://stalw.art/docs/migration/)**.
+
+## Supported sources
+
+| Source | Documentation |
+|---|---|
+| Dovecot and Postfix | [Guide](https://stalw.art/docs/migration/sources/dovecot) |
+| docker-mailserver | [Guide](https://stalw.art/docs/migration/sources/docker-mailserver) |
+| iRedMail | [Guide](https://stalw.art/docs/migration/sources/iredmail) |
+| mailcow | [Guide](https://stalw.art/docs/migration/sources/mailcow) |
+| Mailu | [Guide](https://stalw.art/docs/migration/sources/mailu) |
+| Mail-in-a-Box | [Guide](https://stalw.art/docs/migration/sources/mail-in-a-box) |
+| Modoboa | [Guide](https://stalw.art/docs/migration/sources/modoboa) |
+| Zimbra | [Guide](https://stalw.art/docs/migration/sources/zimbra) |
+| Exchange Server | [Guide](https://stalw.art/docs/migration/sources/exchange) |
+| Microsoft 365 | [Guide](https://stalw.art/docs/migration/sources/microsoft-365) |
+| Google Workspace | [Guide](https://stalw.art/docs/migration/sources/google-workspace) |
+| Any other IMAP server | [Guide](https://stalw.art/docs/migration/sources/imap) |
+| Stalwart 0.15 and 0.16 | [Guide](https://stalw.art/docs/migration/sources/stalwart/) |
+
+The target is Stalwart 1.2 or later.
 
 ## Install
 
@@ -85,281 +92,84 @@ powershell -ExecutionPolicy Bypass -c "irm https://github.com/stalwartlabs/vande
 # npm
 npm install -g @stalwartlabs/vandelay
 
+# Container
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/data" ghcr.io/stalwartlabs/vandelay --help
+
 # From source
-cargo install --path .
+cargo install --path crates/vandelay
 ```
 
-A signed `.msi` is also published with each release.
-
-To run it in a container, build the image from the repository's `Dockerfile` and mount a directory for the archive at `/data`. The image runs as `nobody`, so pass your own user id to keep the archive writable:
-
-```sh
-docker build -t vandelay .
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/data" \
-  -e VANDELAY_PASSWORD vandelay import imap \
-  --url imaps://imap.example.com --auth-basic alice@example.com alice.sqlite
-```
+A signed `.msi` is also published with each release. The web interface is not included in the Windows build. See [Installation](https://stalw.art/docs/migration/installation) for host requirements.
 
 ## Quick start
 
-A typical run is two commands, one to capture a source account into a local SQLite archive and one to push that archive into a JMAP target.
+### Web interface
 
 ```sh
-# 1. Import an IMAP mailbox into a fresh archive.
-export VANDELAY_PASSWORD='source-app-password'
-vandelay import imap \
-  --url imaps://imap.example.com \
-  --auth-basic alice@example.com \
-  alice.sqlite
-
-# 2. Peek at what landed.
-vandelay inspect alice.sqlite                 # per-type summary
-vandelay inspect alice.sqlite mailbox         # mailbox tree
-vandelay inspect alice.sqlite email --limit 5
-
-# 3. Push the archive into a target JMAP server.
-export VANDELAY_PASSWORD='target-password'
-vandelay export \
-  --url https://jmap.example.org \
-  --auth-basic alice@example.org \
-  --account-name alice@example.org \
-  alice.sqlite
+vandelay serve --root /srv/migrations
 ```
 
-Both commands are convergent: rerun either to resume an interrupted run, or rerun `import` later to pick up new mail since the last snapshot. Use `--dry-run` on either side to compute the full plan without writing.
+Open the sign-in link it prints, create a project and follow the steps. The interface listens on `127.0.0.1:8090`. It is an administrator tool, not a public interface: never expose it to the internet, and reach it from another machine through an SSH tunnel (`ssh -L 8090:127.0.0.1:8090 <host>`) or a trusted management network.
 
-## CLI quick reference
+### Terminal interface
 
-```
-vandelay <import|export|inspect> [args...]
-```
-
-All actions accept a set of global flags (verbosity, worker pool size, retry policy, TLS handling) in addition to action-specific ones. The most useful are:
-
-| Flag | Purpose |
-| --- | --- |
-| `-j, --threads <N>` | Worker pool size (default: logical CPUs). |
-| `--dry-run` | Compute the full plan; perform no writes. |
-| `-v`, `-vv`, `-vvv` | Increase log verbosity. |
-| `-q, --quiet` | Warnings and errors only. |
-| `--max-retries <N>` | Max retries per request on transient failures (default 5). |
-| `--allow-invalid-certs` | Accept self-signed / invalid TLS certs. |
-
-Credentials should be supplied via the `VANDELAY_PASSWORD` / `VANDELAY_TOKEN` / `VANDELAY_EWS_CLIENT_SECRET` / `VANDELAY_GRAPH_TOKEN` environment variables, or via an interactive prompt; passing them on the command line is supported but not recommended.
-
-### Import
-
-```
-vandelay import <source> [source-args...] <ARCHIVE>
+```sh
+vandelay tui --root /srv/migrations
 ```
 
-Reads a source account into the local SQLite `ARCHIVE` (created if absent). Every importer accepts `--allow-source-change` to override the archive's source-identity guard.
+Press `n` to create a project, then follow the steps. `?` shows the keys.
 
-#### JMAP
+### Command line
 
-```
-vandelay import jmap \
-  --url <URL> \
-  (--auth-basic <USER> [--auth-password <PASS>] | --auth-bearer [TOKEN]) \
-  (--account-id <ID> | --account-name <NAME>) \
-  [--objects <list>] \
-  <ARCHIVE>
-```
-
-Imports a single JMAP account. `--objects` accepts a comma-separated list of object tokens (`mailbox,email,calendar,calendarevent,addressbook,contactcard,identity,sievescript,participantidentity,filenode`); default is everything the server advertises.
-
-#### IMAP
-
-```
-vandelay import imap \
-  --url imap(s)://host[:port] \
-  (--auth-basic <USER> [--auth-password <PASS>] | --auth-bearer [TOKEN] --auth-user <USER>) \
-  [--include <REGEX>...] [--exclude <REGEX>...] [--exclude-special <ROLE>...] \
-  [--folder <NAME>...] [--subscribed-only] [--noautomap] \
-  [--include-deleted] [--mime-keywords] [--allow-cleartext] [--compress] \
-  [--fetch-batch <N>] [--imap-connections <1..8>] \
-  <ARCHIVE>
+```sh
+vandelay migrate init --project acme --scope server
+cd acme
+vandelay migrate target --url=https://mail.example.org --user=admin --password=ask
+vandelay migrate source --system=dovecot \
+  --imap-url=imaps://mail-old.example.org --sieve-url=sieve://mail-old.example.org \
+  --master-user=vandelay --master-password=env:VANDELAY_MASTER \
+  --host-access=ssh --ssh=root@mail-old.example.org
+vandelay migrate discover
+vandelay migrate select --all
+vandelay migrate options --cutover=domain
+vandelay migrate preflight
+vandelay migrate run
 ```
 
-Imports mail (and only mail) from any IMAP server. Folder selection is via `--include`/`--exclude` regexes (mutually exclusive with the exact-match `--folder`); `--exclude-special` drops by SPECIAL-USE role. `--mime-keywords` also turns the phrases of each message's `Keywords:` header into JMAP keywords (lowercased, with spaces and characters JMAP does not allow replaced by `_`); Exchange exposes categories this way over IMAP.
+Secrets in a plan are always references (`env:NAME`, `file:PATH` or `ask`), never the secret itself. `vandelay migrate guide <name>` prints the setup guide of each source, and the web and terminal interfaces show the equivalent CLI command for every form step. See [Server migration](https://stalw.art/docs/migration/server) for the full procedure.
 
-#### CalDAV
+## Command reference
 
-```
-vandelay import caldav \
-  --url <http(s)://host[/path]> \
-  (--auth-basic <USER> [--auth-password <PASS>] | --auth-bearer [TOKEN]) \
-  [--allow-cleartext] [--dav-connections <1..8>] [--multiget-batch <N>] \
-  <ARCHIVE>
-```
+| Command | Purpose |
+|---|---|
+| `vandelay serve` | Web interface (not in the Windows build) |
+| `vandelay tui` | Terminal interface |
+| `vandelay migrate <command>` | Whole-server or single-account migration into Stalwart ([reference](https://stalw.art/docs/migration/reference/cli)) |
+| `vandelay import <source>` | Read one account into a local archive, from JMAP, IMAP, CalDAV, CardDAV, WebDAV, ManageSieve, Maildir, Google Takeout, Exchange (EWS) or Microsoft Graph |
+| `vandelay export` | Write an archive into one account on a JMAP server |
+| `vandelay inspect` | Show the contents of an archive, read-only |
 
-Discovers the user's CalDAV principal (or accepts a URL pointing straight at a calendar-home or calendar), then imports calendars and events.
+The per-account `import`, `export` and `inspect` commands work with any JMAP server and serve sources without a connector and account backups. See [Import and export](https://stalw.art/docs/migration/import-export/).
 
-#### CardDAV
-
-```
-vandelay import carddav \
-  --url <http(s)://host[/path]> \
-  (--auth-basic <USER> [--auth-password <PASS>] | --auth-bearer [TOKEN]) \
-  [--allow-cleartext] [--dav-connections <1..8>] [--multiget-batch <N>] \
-  <ARCHIVE>
-```
-
-Same shape as `caldav`, but for address books and contacts.
-
-#### WebDAV
-
-```
-vandelay import webdav \
-  --url <http(s)://host[/path]> \
-  (--auth-basic <USER> [--auth-password <PASS>] | --auth-bearer [TOKEN]) \
-  [--allow-cleartext] [--dav-connections <1..8>] [--multiget-batch <N>] \
-  <ARCHIVE>
-```
-
-Imports a plain WebDAV file collection as a JMAP `FileNode` tree.
-
-#### ManageSieve
-
-```
-vandelay import managesieve \
-  --url sieve(s)://host[:port] \
-  (--auth-basic <USER> [--auth-password <PASS>] | --auth-bearer [TOKEN] --auth-user <USER>) \
-  [--allow-cleartext] \
-  <ARCHIVE>
-```
-
-Imports sieve scripts only. Each script is content-addressed in the blob table; the active script is recorded.
-
-#### Maildir
-
-```
-vandelay import maildir <MAILDIR> <ARCHIVE> \
-  [--include <REGEX>...] [--exclude <REGEX>...] [--folder <NAME>...] \
-  [--noautomap] [--include-deleted]
-```
-
-Reads a local Maildir++ tree (a directory with `cur/`, `new/`, `tmp/`). No network. Folder selection mirrors the IMAP importer.
-
-#### Google Takeout
-
-```
-vandelay import takeout <PATH> <ARCHIVE> [--noautomap]
-```
-
-Scans a directory tree recursively for `.mbox`, `.ics` and `.vcf` files and imports them. Tailored to Google Takeout layouts but works on any such tree; system-label role assignment can be disabled with `--noautomap`.
-
-#### Microsoft Exchange (EWS)
-
-```
-vandelay import exchange-ews \
-  [--url <EWS-ENDPOINT>] [--mailbox <SMTP>] \
-  [--mailbox-kind primary|archive|public-folders] \
-  (--auth-basic <USER> [--auth-password <PASS>] \
-   | --auth-bearer [TOKEN] [--ews-tenant <T> --ews-client-id <ID> \
-                            (--ews-device-code | --ews-client-secret <SECRET>)]) \
-  [--ews-connections <1..8>] [--ews-getitem-batch <N>] [--ews-attachment-batch <N>] \
-  [--ews-no-syncfolderitems] \
-  <ARCHIVE>
-```
-
-Imports a mailbox via EWS from an on-premises Exchange Server. Autodiscover is used when `--url` is omitted (a `--mailbox` SMTP address is then required). Supports Basic, pre-acquired bearer, interactive device-code OAuth, and app-only client-credentials OAuth.
-
-For Exchange Online, use `exchange-graph` instead. Microsoft is retiring EWS in Exchange Online: from 1 October 2026 it is blocked unless a tenant administrator sets `EwsEnabled` to `True` and adds the client id to `EwsAllowedAppIDs`, and on 1 April 2027 it is switched off for every tenant. On-premises Exchange Server is not affected.
-
-#### Microsoft Exchange (Graph)
-
-```
-vandelay import exchange-graph \
-  (--client-id <UUID> [--tenant <ID>] | --access-token [TOKEN]) \
-  [--user <UPN|UUID>] \
-  [--mailbox-kind primary|archive] \
-  [--objects mail,calendar,contacts] \
-  [--event-body-format text|html] \
-  [--graph-connections <1..16>] [--top <1..1000>] \
-  <ARCHIVE>
-```
-
-Imports a mailbox from Exchange Online via Microsoft Graph. Without `--access-token`, the interactive device-code flow is used. `public-folders` is rejected here: Graph does not expose public folders, so they can only be imported with `exchange-ews`, which for Exchange Online is subject to the retirement described above.
-
-### Export
-
-```
-vandelay export \
-  --url <URL> \
-  (--auth-basic <USER> [--auth-password <PASS>] | --auth-bearer [TOKEN]) \
-  (--account-id <ID> | --account-name <NAME>) \
-  [--objects <list>] [--prune [--yes]] \
-  <ARCHIVE>
-```
-
-Stateless re-export of `ARCHIVE` into a target JMAP server account. The default behaviour is upsert-only: matched items are updated, unmatched local items are created, but pre-existing target items not covered by the archive are left alone.
-
-The credentials do not have to belong to the target account: an administrator can authenticate with their own credentials (`--auth-basic admin`) and select the user's account with `--account-name alice@example.org`, so a migration does not need every user's password.
-
-`--prune` enables destructive reconciliation: target objects that do not match anything in the archive are deleted. The confirmation prompt can be skipped with `--yes` for automation. Export speaks JMAP only; no other target protocols are currently supported.
-
-### Inspect
-
-```
-vandelay inspect <ARCHIVE> [TYPE] [--limit <N>] [--offset <N>]
-```
-
-Read-only dump of a local archive. This command never opens a network connection and never writes to the archive.
-
-- Omit `TYPE` for a per-type summary (counts of every object kind plus blob storage stats).
-- Pass an object type to dump it: `mailbox`, `email`, `identity`, `sievescript`, `addressbook`, `contactcard`, `calendar`, `calendarevent`, `participantidentity`, `filenode`.
-- `mailbox` and `filenode` render as a tree (`--limit`/`--offset` are ignored); all other types use a paginated list and respect `--limit` and `--offset`.
+`vandelay <command> --help` lists the options of every command.
 
 ## Testing
 
-The default suite is hermetic (unit tests plus `mockito`-scripted JMAP/DAV/EWS/Graph behaviours) and needs no network or Docker:
+The test suite (unit, mock and live Docker tests, with their fixtures) lives in a separate repository, `vandelay-tests`, which must be checked out next to this one (`../vandelay-tests`). This repository builds and lints on its own:
 
 ```sh
 cargo build
 cargo clippy --all-targets
-cargo test
 ```
-
-### Live and integration tests (Docker required)
-
-Live integration tests against a Stalwart server and container-based  tests against third-party servers (Dovecot, Cyrus, Radicale, Baikal, Apache `mod_dav`) are gated behind `--ignored`. **They require a running Docker daemon**: each test binary boots its own throwaway container via `testcontainers` (images are pulled automatically on first run), so Docker must be installed and `docker info` must succeed before invoking them.
-
-Run them per binary, and always with `--test-threads=1`:
-
-```sh
-cargo test --test sync_jmap          -- --ignored --test-threads=1   # live JMAP import/export/convergence/prune
-cargo test --test sync_imap          -- --ignored --test-threads=1
-cargo test --test sync_managesieve   -- --ignored --test-threads=1
-cargo test --test sync_maildir       -- --ignored --test-threads=1
-cargo test --test sync_caldav        -- --ignored --test-threads=1
-cargo test --test sync_carddav       -- --ignored --test-threads=1
-cargo test --test sync_webdav        -- --ignored --test-threads=1
-cargo test --test live_stalwart      -- --ignored --test-threads=1
-cargo test --test seed_smoke         -- --ignored --test-threads=1
-cargo test --test seed_only          -- --ignored --test-threads=1
-
-# Third-party-server tests (one container each):
-cargo test --test integration_radicale -- --ignored --test-threads=1
-cargo test --test integration_baikal   -- --ignored --test-threads=1
-cargo test --test integration_webdav   -- --ignored --test-threads=1
-cargo test --test integration_dovecot  -- --ignored --test-threads=1
-cargo test --test integration_cyrus    -- --ignored --test-threads=1
-
-# Slow tests
-cargo test --test mock_jmap -- --ignored
-```
-
-`--test-threads=1` is mandatory, not just advisory: within a binary every test shares a single per-binary container, and each test provisions then tears down the same disposable `vandelay.org` domain (and opens the archive with SQLite `EXCLUSIVE` locking). Separate binaries are isolated (each boots its own container on dynamic host ports), so plain `cargo test --test <name>` invocations are safe to run one after another.
 
 ## License
 
-Licensed under either of
+This project is dual-licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0; as published by the Free Software Foundation) OR the **Stalwart Enterprise License v2 (SELv2)**:
 
- * Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
- * MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+- The [GNU Affero General Public License v3.0](./LICENSES/AGPL-3.0-only.txt) is a free software license that ensures your freedom to use, modify, and distribute the software, with the condition that any modified versions of the software must also be distributed under the same license. 
+- The [Stalwart Enterprise License v2 (SELv2)](./LICENSES/LicenseRef-SEL.txt) is a proprietary license designed for commercial use. It offers additional features and greater flexibility for businesses that do not wish to comply with the AGPL-3.0 license requirements. 
 
-at your option.
+Each file in this project contains a license notice at the top, indicating the applicable license(s). The license notice follows the [REUSE guidelines](https://reuse.software/) to ensure clarity and consistency. The full text of each license is available in the [LICENSES](./LICENSES/) directory.
 
 ## Copyright
 

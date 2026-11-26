@@ -1,0 +1,49 @@
+# Microsoft 365
+
+Vandelay reads a Microsoft 365 tenant through Microsoft Graph as an app with application permissions, so it needs no user passwords and signs in to no mailbox. Register the app once, grant it the permissions below with admin consent, and give vandelay its id and a client secret or a certificate.
+
+## Registering the app
+
+1. In the Microsoft Entra admin center, open **App registrations** and choose **New registration**. Any name will do; keep **Accounts in this organizational directory only** and leave the redirect URI empty.
+2. On the app's **Overview** page, copy the **Directory (tenant) ID** into {{field:source.tenant}} (a verified domain of the tenant, such as `contoso.onmicrosoft.com`, works too) and the **Application (client) ID** into {{field:source.client_id}}.
+3. Under **API permissions**, choose **Add a permission**, **Microsoft Graph**, **Application permissions**, and add the permissions listed below. Remove the delegated `User.Read` the registration adds by default if you do not need it.
+4. Choose **Grant admin consent** for the tenant. Until consent is granted, the app's token carries no permissions and vandelay can read nothing.
+5. Add a credential, either one:
+   - **A client secret.** Under **Certificates & secrets**, create a client secret and copy its value (it is shown once). Set {{field:source.client_secret}} to a reference to it: `env:NAME` or `file:PATH`, or `ask` to type it at a prompt; the runner keeps the answer in memory only and asks again after it restarts.
+   - **A certificate.** Upload the PEM certificate under **Certificates & secrets**, then set {{field:source.certificate.certificate}} to the certificate file and {{field:source.certificate.key}} to a reference to its PEM private key. The key comes from `env:` or `file:`; `ask` is refused, because a private key cannot be typed at a prompt. The private key field appears only after the certificate file is saved: save with the certificate set, which reports the private key as required, then fill in the key and save again. Both are read on the host where vandelay runs, so give paths on that host; from the command line, `vandelay migrate --project=DIR source --certificate=PATH --certificate-key=file:PATH` sets both at once.
+
+Set either a client secret or a certificate, never both. A client secret expires (Entra offers at most two years); renew it before a long migration ends.
+
+## Permissions
+
+All of these are Microsoft Graph application permissions, and all are required:
+
+{{m365.permissions}}
+
+A broader permission covers a narrower one: `Directory.Read.All` covers the user, domain and group permissions, `Mail.ReadWrite` covers `Mail.Read`, and so on. Vandelay only reads from the tenant, even when a ReadWrite permission is granted.
+
+Two more permissions are optional:
+
+- `Place.Read.All` lets vandelay read the capacity of room mailboxes. Without it, rooms are migrated without a capacity and the discovery log says so.
+- `Member.Read.Hidden` lets vandelay read the members of groups whose membership is hidden. Without it, each such group is listed as a loss and its memberships are not migrated.
+
+When the source is checked, vandelay reads the permissions from the app's access token and names any that are missing.
+
+## Limiting the app to some mailboxes
+
+Application permissions reach every mailbox in the tenant. To limit the app, an Exchange administrator can scope it with an application access policy or with RBAC for Applications in Exchange Online. A mailbox outside that scope cannot be read: discovery lists it as a loss that points at application access policies, and it is not migrated. Discovery fails only when no mailbox at all is readable.
+
+## Migrated data
+
+- Users, shared mailboxes, room and equipment mailboxes (told apart by each mailbox's purpose), mail-enabled groups with their members, and the verified domains.
+- For each mailbox: mail, calendars, contacts and OneDrive files.
+- For each mailbox: the automatic reply (out of office) and the inbox rules. A rule whose action cannot be expressed on Stalwart, or that moves mail to a folder that was not migrated, is listed as a loss; the rest of the rule is migrated. An automatic reply limited to senders inside the organisation or to the contacts, or one with no message for outside senders, is migrated turned off with its text and dates kept, because Stalwart cannot limit who it answers; turn it on to reply to every sender. A reply to every sender that has separate internal and external messages migrates turned on with the external message.
+- Guest users and users without a mailbox address are left out.
+
+Passwords cannot be read from Microsoft Entra, so migrated users receive new passwords on the target.
+
+The conversations, calendar and files of a Microsoft 365 group are not migrated, because Graph app-only access cannot read a group mailbox; discovery lists each such group as a loss. The group still arrives on Stalwart as a group mailbox with its address and members, so after cutover new mail to the group lands in that mailbox and its members read it there. In proxy mode it is created at its own switch, like a shared mailbox; switch it with or after its members. Online archives and public folders are not read through Graph and are not migrated by this source either.
+
+Mailbox-level forwarding (Exchange `ForwardingSmtpAddress`) cannot be read through Microsoft Graph and is not migrated; inbox rules that forward are migrated. Discovery lists this as a loss. To find the mailboxes that forward, run `Get-Mailbox | Where ForwardingSmtpAddress` in Exchange Online PowerShell, and set their forwarding on Stalwart by hand.
+
+Mailbox permissions are not migrated: FullAccess and Send As (who can open or send as a shared mailbox), folder permissions (calendars, contacts and mail folders shared with others) and delegates (Send on Behalf). Discovery lists them as losses. Grant and share them again on Stalwart after the migration.

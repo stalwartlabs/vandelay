@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [2.0.0] - 2026-11-28
+
+### Added
+- `vandelay migrate`: migrates a whole mail server, or a single account, into Stalwart: discovery, pre-flight checks, provisioning, copy, delta passes, cutover through the migration proxy or by DNS, verification, report and finish. Sources: IMAP servers, Docker Mailserver, iRedMail, mailcow, Mailu, Modoboa, Mail-in-a-Box, Zimbra, Exchange Server, Microsoft 365 and Google Workspace, each with a setup guide (`vandelay migrate guide`).
+- `vandelay tui` (interactive console) and `vandelay serve` (web UI) for running migrations.
+- Migration reports (JSON, HTML), user export (CSV, JSON, LDIF) and encrypted temporary password export.
+- Master-user sign-in for IMAP and ManageSieve (`--auth-as`); app-only sign-in for Exchange Graph and EWS.
+- TLS certificate pinning by SHA-256 fingerprint; untrusted certificates are reported with their fingerprint.
+
+### Changed
+- Archives written by vandelay 1.x are not compatible with 2.0 and are refused: import into a new archive.
+
 ## [1.1.0] - 2026-11-16
 
 ### Changed

@@ -1,0 +1,33 @@
+[package]
+name = "vandelay-stalwart"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+vandelay-engine.workspace = true
+encodify.workspace = true
+flate2.workspace = true
+hashify.workspace = true
+phc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+smallvec.workspace = true
+thiserror.workspace = true
+time.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+argon2.workspace = true
+md5.workspace = true
+pbkdf2.workspace = true
+pwhash.workspace = true
+scrypt.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true
