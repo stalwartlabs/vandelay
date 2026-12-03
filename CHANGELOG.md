@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [2.0.1] - Unreleased
+## [2.0.1] - 2026-12-03
 
 ### Fixed
 - Microsoft Graph: calendar events from external organizers (for example Google Calendar invitations) were archived with the Exchange GlobalObjectId as `uid`, so later updates and cancellations from the organizer created duplicates; the original iCalendar UID carried inside the GlobalObjectId is now used (fixes #69)
