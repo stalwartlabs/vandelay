@@ -25,6 +25,9 @@ const SECONDS_PER_MINUTE: i64 = 60;
 const DEFAULT_PRIORITY: i64 = 5;
 const ADDRESS_FIELDS: [&str; 5] = ["street", "city", "state", "postalCode", "countryOrRegion"];
 const CID_SCHEME: &[u8] = b"cid:";
+const GOID_CLASS_ID_HEX: &[u8] = b"040000008200E00074C5B7101A82E008";
+const GOID_FIXED_FIELDS_HEX_LEN: usize = 40;
+const GOID_VCAL_UID_MARKER: &[u8] = b"vCal-Uid\x01\x00\x00\x00";
 
 type Hex = &'static str;
 type Role = &'static str;
@@ -48,6 +51,49 @@ impl CalendarColor<'_> {
             "lightRed" => "#FB9A99",
         )
         .copied()
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct GlobalObjectId<'a>(&'a str);
+
+impl GlobalObjectId<'_> {
+    fn external_uid(self) -> Option<String> {
+        let (class_id, rest) = self
+            .0
+            .as_bytes()
+            .split_at_checked(GOID_CLASS_ID_HEX.len())?;
+        if !class_id.eq_ignore_ascii_case(GOID_CLASS_ID_HEX) {
+            return None;
+        }
+        let (_, data) = rest.split_at_checked(GOID_FIXED_FIELDS_HEX_LEN)?;
+        let (pairs, []) = data.as_chunks::<2>() else {
+            return None;
+        };
+        let mut bytes = pairs.iter().map(|&[high, low]| {
+            let high = char::from(high).to_digit(16)?;
+            let low = char::from(low).to_digit(16)?;
+            u8::try_from((high << 4) | low).ok()
+        });
+        let size = u32::from_le_bytes([
+            bytes.next()??,
+            bytes.next()??,
+            bytes.next()??,
+            bytes.next()??,
+        ]);
+        let uid_len = usize::try_from(size)
+            .ok()?
+            .checked_sub(GOID_VCAL_UID_MARKER.len())?;
+        for &expected in GOID_VCAL_UID_MARKER {
+            if bytes.next()?? != expected {
+                return None;
+            }
+        }
+        let uid = bytes
+            .take(uid_len)
+            .take_while(|byte| *byte != Some(0))
+            .collect::<Option<Vec<u8>>>()?;
+        String::from_utf8(uid).ok().filter(|uid| !uid.is_empty())
     }
 }
 
@@ -99,12 +145,16 @@ impl GraphEvent<'_> {
 
     pub fn convert(self, fallback_calendar_tz: Option<&str>) -> Result<ConvertedEvent, GraphError> {
         let graph_event = self.0;
-        let uid = graph_event
-            .get("iCalUId")
-            .and_then(Value::as_str)
-            .or_else(|| graph_event.get("id").and_then(Value::as_str))
-            .ok_or_else(|| GraphError::Malformed("event has neither iCalUId nor id".to_owned()))?
-            .to_owned();
+        let ical_uid = graph_event.get("iCalUId").and_then(Value::as_str);
+        let uid = match ical_uid.and_then(|id| GlobalObjectId(id).external_uid()) {
+            Some(uid) => uid,
+            None => ical_uid
+                .or_else(|| graph_event.get("id").and_then(Value::as_str))
+                .ok_or_else(|| {
+                    GraphError::Malformed("event has neither iCalUId nor id".to_owned())
+                })?
+                .to_owned(),
+        };
 
         let event_type = self.event_type();
         let series_master_id = graph_event
