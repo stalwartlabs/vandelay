@@ -403,18 +403,32 @@ impl Source {
             return Ok(Settings::default());
         }
         let soap = self.session(cx)?;
-        let attrs = SETTINGS_ATTRS.join(",");
-        let answer: AccountAnswer = soap.call(
-            GET_ACCOUNT,
-            &AccountQuery {
-                account: By {
-                    by: BY_NAME,
-                    value: account.address.as_str(),
+        let mut names = SETTINGS_ATTRS.to_vec();
+        let answer: AccountAnswer = loop {
+            let attrs = names.join(",");
+            let error = match soap.call(
+                GET_ACCOUNT,
+                &AccountQuery {
+                    account: By {
+                        by: BY_NAME,
+                        value: account.address.as_str(),
+                    },
+                    attrs: &attrs,
                 },
-                attrs: &attrs,
-            },
-            Route::Any,
-        )?;
+                Route::Any,
+            ) {
+                Ok(answer) => break answer,
+                Err(ConnectError::Zimbra(error)) => error,
+                Err(error) => return Err(error),
+            };
+            let before = names.len();
+            if let Some(unknown) = error.unknown_account_attribute() {
+                names.retain(|name| *name != unknown);
+            }
+            if names.len() == before {
+                return Err(error.into());
+            }
+        };
         let entry = answer
             .accounts
             .into_iter()
