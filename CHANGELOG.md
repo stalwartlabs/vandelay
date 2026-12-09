@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Fixed
 - Zimbra: reading account settings failed on Zimbra releases older than 8.7.8 (`GetAccountRequest`: requested attribute is not on account), so the account copy failed and nothing reached the target; attributes the source does not know are now left out (fixes #71)
+- Microsoft 365 and Google Workspace: the archive step read every category (OneDrive files, calendars, contacts) even when the migration plan turned it off; the plan's data selection now narrows what is read from Microsoft Graph and Google
 
 ## [2.0.1] - 2026-12-03
 

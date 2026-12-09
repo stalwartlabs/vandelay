@@ -61,7 +61,7 @@ impl DataPlan {
         }
     }
 
-    const fn selects(&self, ty: ObjectType) -> bool {
+    pub(crate) const fn selects(&self, ty: ObjectType) -> bool {
         match ty {
             ObjectType::Mailbox => self.mail || self.rules || self.forwarding || self.sieve,
             ObjectType::Email => self.mail,

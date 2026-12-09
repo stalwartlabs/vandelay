@@ -18,6 +18,7 @@ use vandelay_engine::archive::sources::SourceKind;
 use vandelay_engine::error::Error;
 use vandelay_engine::failpoint;
 use vandelay_engine::import::Import;
+use vandelay_engine::import::google::Surfaces as GoogleSurfaces;
 use vandelay_engine::import::imap::FolderScope;
 use vandelay_engine::logging::Logger;
 use vandelay_engine::net::http::TlsPolicy;
@@ -107,6 +108,7 @@ pub(super) fn import_source_with(ctx: &JobCtx, mark: ImportMark) -> Result<Impor
     let include = folder_regexes(include)?;
     let exclude = folder_regexes(exclude)?;
     let mut imports = access.imports;
+    imports.retain_mut(|configured| ctx.plan.data.select_surfaces(&mut configured.import));
     ctx.plan
         .data
         .narrow_folders(&mut imports, &include, &exclude);
@@ -372,6 +374,41 @@ fn kind_unchanged(archive: &Path, import: &Import) -> Result<(), Error> {
 }
 
 impl DataPlan {
+    fn select_surfaces(&self, import: &mut Import) -> bool {
+        match import {
+            Import::Graph(import) => {
+                let surfaces = &mut import.surfaces;
+                surfaces.mail &= self.selects(ObjectType::Mailbox);
+                surfaces.calendar &= self.calendars;
+                surfaces.contacts &= self.contacts;
+                surfaces.files &= self.files;
+                surfaces.mail || surfaces.calendar || surfaces.contacts || surfaces.files
+            }
+            Import::Google(import) => {
+                let calendars = import.surfaces.calendars() && self.calendars;
+                let contacts = import.surfaces.contacts() && self.contacts;
+                import.surfaces = match (calendars, contacts) {
+                    (true, true) => GoogleSurfaces::Both,
+                    (true, false) => GoogleSurfaces::Calendars,
+                    (false, true) => GoogleSurfaces::Contacts,
+                    (false, false) => return false,
+                };
+                true
+            }
+            Import::Imap(_)
+            | Import::Maildir(_)
+            | Import::Gmail(_)
+            | Import::Zimbra(_)
+            | Import::Jmap(_)
+            | Import::Dav(_)
+            | Import::LocalDav(_)
+            | Import::ManageSieve(_)
+            | Import::Takeout(_)
+            | Import::Ews(_)
+            | Import::Settings(_) => true,
+        }
+    }
+
     fn narrow_folders(&self, imports: &mut [Configured], include: &[Regex], exclude: &[Regex]) {
         for configured in imports {
             let (folders, excluded) = match &mut configured.import {
