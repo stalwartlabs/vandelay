@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [2.0.2] - Unreleased
+## [2.0.2] - 2026-12-10
 
 ### Fixed
 - Zimbra: reading account settings failed on Zimbra releases older than 8.7.8 (`GetAccountRequest`: requested attribute is not on account), so the account copy failed and nothing reached the target; attributes the source does not know are now left out (fixes #71)
