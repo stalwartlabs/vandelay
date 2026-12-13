@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [2.0.3] - Unreleased
+
+### Fixed
+- Microsoft Graph: calendars shared with a mailbox (a colleague's, a room's or an equipment mailbox's calendar that Exchange keeps a synced copy of) were copied as the mailbox's own calendars, duplicating events of the default calendar and failing on the target with `An event with UID ... already exists`; they are now left out and named in a warning, as for Google, and come from their owner's mailbox when it is migrated (fixes #72)
+
 ## [2.0.2] - 2026-12-10
 
 ### Fixed

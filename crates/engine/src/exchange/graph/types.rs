@@ -157,6 +157,15 @@ impl Surfaces {
 pub struct ResolvedPrincipal {
     pub id: String,
     pub user_principal_name: String,
+    pub mail: String,
+}
+
+impl ResolvedPrincipal {
+    pub fn is_owner(&self, address: &str) -> bool {
+        (self.mail.is_empty() && self.user_principal_name.is_empty())
+            || self.mail.eq_ignore_ascii_case(address)
+            || self.user_principal_name.eq_ignore_ascii_case(address)
+    }
 }
 
 #[cfg(all(test, vandelay_tests))]

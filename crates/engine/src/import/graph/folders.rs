@@ -5,6 +5,7 @@
  */
 
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
 
 use serde_json::Value;
 
@@ -14,6 +15,7 @@ use crate::archive::rows::{
     Subscribed,
 };
 use crate::error::Error;
+use crate::exchange::graph::ResolvedPrincipal;
 use crate::exchange::graph::calendar_map::CalendarColor;
 use crate::exchange::graph::error::GraphError;
 use crate::exchange::tz::ZoneId;
@@ -64,7 +66,7 @@ enum ZoneRead {
 }
 
 #[derive(Clone, Copy)]
-struct FolderValue<'v>(&'v Value);
+pub(super) struct FolderValue<'v>(pub(super) &'v Value);
 
 impl<'v> FolderValue<'v> {
     fn str(self, key: &str) -> Option<&'v str> {
@@ -77,6 +79,19 @@ impl<'v> FolderValue<'v> {
 
     fn flag(self, key: &str) -> bool {
         self.0.get(key).and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    fn owner_address(self) -> Option<&'v str> {
+        self.0.get("owner")?.get("address")?.as_str()
+    }
+
+    pub(super) fn is_foreign_calendar(self, mailbox: &ResolvedPrincipal) -> bool {
+        !self.flag("isDefaultCalendar")
+            && !self.flag("canShare")
+            && (self.flag("isSharedWithMe")
+                || self
+                    .owner_address()
+                    .is_some_and(|owner| !mailbox.is_owner(owner)))
     }
 }
 
@@ -196,10 +211,23 @@ impl GraphCoordinator<'_> {
                 }
             }
         }
+        let mut foreign = String::new();
+        let mut foreign_count = 0usize;
         let records: Vec<(&str, CalendarRecord<'_>)> = server
             .iter()
             .filter_map(|value| {
                 let folder = FolderValue(value);
+                if folder.is_foreign_calendar(self.principal) {
+                    if foreign_count > 0 {
+                        foreign.push_str(", ");
+                    }
+                    foreign_count += 1;
+                    foreign.push_str(folder.str("name").unwrap_or("Calendar"));
+                    if let Some(owner) = folder.owner_address() {
+                        let _ = write!(foreign, " ({owner})");
+                    }
+                    return None;
+                }
                 let graph_id = folder.id()?;
                 Some((
                     graph_id,
@@ -224,7 +252,13 @@ impl GraphCoordinator<'_> {
                 ))
             })
             .collect();
-        let listed = self.root_listed(ObjectType::Calendar, records.len(), &local, counts);
+        if foreign_count > 0 {
+            self.options.logger.warn(format_args!(
+                "{foreign_count} calendar(s) shared with this mailbox are not copied \
+                 (they are copied from their owner's mailbox, if migrated): {foreign}"
+            ));
+        }
+        let listed = self.root_listed(ObjectType::Calendar, server.len(), &local, counts);
         if listed == Enumerated::Complete {
             let vanished =
                 IdDiff::compute(records.iter().map(|(id, _)| (*id).to_owned()), &local).vanished;

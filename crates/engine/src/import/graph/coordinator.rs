@@ -20,6 +20,7 @@ use crate::exchange::graph::error::GraphError;
 use crate::exchange::graph::types::{EventBodyFormat, MailboxKind, Surfaces};
 use crate::import::Enumerated;
 use crate::import::graph::auth::GraphAuth;
+use crate::import::graph::folders::FolderValue;
 use crate::logging::{Logger, Phase};
 use crate::net::encode::{Percent, SafeSet};
 use crate::net::http::RetryStats;
@@ -79,6 +80,7 @@ pub struct GraphCoordinator<'a> {
     pub store: Store<'a>,
     pub client: &'a GraphClient,
     pub endpoints: &'a Endpoints,
+    pub principal: &'a ResolvedPrincipal,
     pub source: SourceId,
     pub top: usize,
     pub workers: usize,
@@ -252,6 +254,7 @@ impl GraphImport {
             store: run.store(),
             client: &session.client,
             endpoints: &session.endpoints,
+            principal: &session.principal,
             source,
             top: self.top.clamp(1, MAX_PAGE_SIZE),
             workers: self.graph_connections.clamp(1, MAX_GRAPH_CONNECTIONS),
@@ -322,7 +325,9 @@ impl GraphImport {
         *mailboxes = GraphImport::enumerate_mail_folders(client, endpoints, self.top)?.len() as u64;
         *calendars = client
             .collect_all_values(&endpoints.calendars(self.top), &[])?
-            .len() as u64;
+            .iter()
+            .filter(|value| !FolderValue(value).is_foreign_calendar(&session.principal))
+            .count() as u64;
         *books = client
             .collect_all_values(&endpoints.contact_folders(self.top), &[])?
             .len() as u64;
@@ -451,9 +456,14 @@ impl ResolvedPrincipal {
             Some(Value::String(upn)) => mem::take(upn),
             _ => fallback_upn.map(str::to_owned).unwrap_or_default(),
         };
+        let mail = match value.get_mut("mail") {
+            Some(Value::String(mail)) => mem::take(mail),
+            _ => String::new(),
+        };
         Ok(ResolvedPrincipal {
             id,
             user_principal_name,
+            mail,
         })
     }
 }
