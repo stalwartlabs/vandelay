@@ -299,7 +299,7 @@ fn run_imports(
     mode: RunMode,
 ) -> RunOutcome {
     let mut summary = Summary::default();
-    for configured in imports {
+    for mut configured in imports {
         if let Err(error) = ctx.cancel.check() {
             return RunOutcome {
                 summary,
@@ -315,6 +315,9 @@ fn run_imports(
         let mut options = ctx.run_options(archive.to_path_buf(), &configured.budgets);
         options.tls.clone_from(tls);
         options.mode = mode;
+        if let Import::Imap(import) = &mut configured.import {
+            import.imap_connections = import.imap_connections.min(options.threads);
+        }
         let run = configured.import.run(options);
         summary.absorb(run.summary);
         if let Some(error) = run.error {

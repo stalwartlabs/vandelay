@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file. This projec
 
 ## [2.0.3] - Unreleased
 
+### Changed
+- Migrate: an account's IMAP copy opens at most `advanced.threads` fetch connections (still 4 at most), so `advanced.threads = 1` copies over one connection
+
 ### Fixed
+- IMAP: importing a large folder could grow memory to the size of the folder and get the process OOM-killed (`migrate run` and `import imap`), because fetched messages queued without limit while the archive writer caught up; the queue now holds a couple of messages per fetch connection
 - Microsoft Graph: calendars shared with a mailbox (a colleague's, a room's or an equipment mailbox's calendar that Exchange keeps a synced copy of) were copied as the mailbox's own calendars, duplicating events of the default calendar and failing on the target with `An event with UID ... already exists`; they are now left out and named in a warning, as for Google, and come from their owner's mailbox when it is migrated (fixes #72)
 - Export: archived copies that share a Message-ID but differ in content (the same message delivered twice with different `Received` headers, or a sent message and its mailing list copy) were exported as one message, so only one of them reached the target and the run reported no failure; each distinct copy is now created, and a re-export of a target written by an earlier version creates the copies it is missing (fixes #73)
 - Web UI: saving a form where one field hides another that was also filled in was refused with `... does not apply with the current choices` (for example an IMAP user address together with the master password field, the only password field shown before a user is set); the hidden input is now dropped with a warning and the rest is saved, as in the TUI (fixes #74)

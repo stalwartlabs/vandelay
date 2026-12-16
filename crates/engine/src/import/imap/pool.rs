@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use crossbeam_channel::{Receiver, Sender, unbounded};
+use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
 
 use crate::error::Error;
 use crate::imap::client::ImapClient;
@@ -25,6 +25,8 @@ use super::control::{Control, Selected};
 use super::fetch::FetchAttrs;
 
 pub const MAX_IMAP_CONNECTIONS: usize = 8;
+
+const EVENTS_PER_WORKER: usize = 2;
 
 pub const FETCH_ITEMS: &[&str] = &["UID", "FLAGS", "INTERNALDATE", "RFC822.SIZE", "BODY.PEEK[]"];
 
@@ -145,7 +147,7 @@ impl WorkerPool {
     pub fn start(args: WorkerArgs, pool_size: usize) -> WorkerPool {
         let cap = pool_size.clamp(1, MAX_IMAP_CONNECTIONS);
         let (job_tx, job_rx) = unbounded::<FetchJob>();
-        let (event_tx, event_rx) = unbounded::<FetchEvent>();
+        let (event_tx, event_rx) = bounded::<FetchEvent>(cap * EVENTS_PER_WORKER);
         let mut pool = WorkerPool {
             args: Arc::new(args),
             cap,
@@ -249,8 +251,18 @@ impl WorkerPool {
     }
 
     pub fn shutdown(self) {
-        drop(self.job_tx);
-        for h in self.handles {
+        self.discard_queued();
+        let WorkerPool {
+            job_tx,
+            event_tx,
+            event_rx,
+            handles,
+            ..
+        } = self;
+        drop(job_tx);
+        drop(event_tx);
+        event_rx.iter().for_each(drop);
+        for h in handles {
             let _ = h.join();
         }
     }
