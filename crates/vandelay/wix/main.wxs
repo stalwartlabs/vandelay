@@ -62,7 +62,7 @@
         Id='*'
         Name='vandelay'
         UpgradeCode='5C8148E7-34A9-4216-A802-FFB8345AECC4'
-        Manufacturer='Stalwart Labs LLC'
+        Manufacturer='Stalwart Labs'
         Language='1033'
         Codepage='1252'
         Version='$(var.Version)'>
@@ -70,7 +70,7 @@
         <Package Id='*'
             Keywords='Installer'
             Description='Vandelay, the JMAP importer-exporter'
-            Manufacturer='Stalwart Labs LLC'
+            Manufacturer='Stalwart Labs'
             InstallerVersion='450'
             Languages='1033'
             Compressed='yes'
