@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Fixed
 - Microsoft Graph: calendars shared with a mailbox (a colleague's, a room's or an equipment mailbox's calendar that Exchange keeps a synced copy of) were copied as the mailbox's own calendars, duplicating events of the default calendar and failing on the target with `An event with UID ... already exists`; they are now left out and named in a warning, as for Google, and come from their owner's mailbox when it is migrated (fixes #72)
+- Export: archived copies that share a Message-ID but differ in content (the same message delivered twice with different `Received` headers, or a sent message and its mailing list copy) were exported as one message, so only one of them reached the target and the run reported no failure; each distinct copy is now created, and a re-export of a target written by an earlier version creates the copies it is missing (fixes #73)
 
 ## [2.0.2] - 2026-12-10
 

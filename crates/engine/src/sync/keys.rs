@@ -251,14 +251,8 @@ impl<B> Default for LocalGroups<B> {
 
 impl<B: Copy + Eq> LocalGroups<B> {
     pub fn insert(&mut self, key: EmailKey, blob: B, local: LocalId, kind: CopyKind) {
-        let exact = matches!(key, EmailKey::Fallback(_));
         let groups = self.by_key.entry(key).or_default();
-        let group = if exact {
-            groups.iter_mut().find(|g| g.blob == blob)
-        } else {
-            groups.first_mut()
-        };
-        match group {
+        match groups.iter_mut().find(|g| g.blob == blob) {
             Some(group) => group.add(local, kind),
             None => groups.push(LocalGroup {
                 lead: local,
@@ -271,10 +265,9 @@ impl<B: Copy + Eq> LocalGroups<B> {
     }
 
     pub fn contains(&self, key: &EmailKey, blob: B) -> bool {
-        self.by_key.get(key).is_some_and(|groups| match key {
-            EmailKey::MessageId(_) => !groups.is_empty(),
-            EmailKey::Fallback(_) => groups.iter().any(|g| g.blob == blob),
-        })
+        self.by_key
+            .get(key)
+            .is_some_and(|groups| groups.iter().any(|g| g.blob == blob))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&EmailKey, &[LocalGroup<B>])> {

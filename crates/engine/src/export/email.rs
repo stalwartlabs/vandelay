@@ -183,13 +183,24 @@ impl Groups {
                 (_, t) if t < local.len() => {
                     sorted.clear();
                     sorted.extend(local);
-                    sorted.sort_unstable_by_key(|g| (exported.contains(g.lead()), g.lead()));
+                    sorted.sort_unstable_by(|a, b| {
+                        let (a_done, b_done) =
+                            (exported.contains(a.lead()), exported.contains(b.lead()));
+                        a_done.cmp(&b_done).then_with(|| {
+                            if a_done {
+                                b.lead().cmp(&a.lead())
+                            } else {
+                                a.lead().cmp(&b.lead())
+                            }
+                        })
+                    });
                     let (create, matched) = sorted.split_at(local.len() - t);
                     creates
                         .list
                         .extend(create.iter().map(|&group| Create { group, check }));
                     counts.skipped += matched.len() as u64;
                 }
+                (_, t) if t == local.len() => counts.skipped += local.len() as u64,
                 _ => {
                     creates.ambiguous += 1;
                     counts.skipped += local.len() as u64;
