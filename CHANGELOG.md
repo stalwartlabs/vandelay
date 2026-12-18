@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [2.0.3] - Unreleased
+## [2.0.3] - 2026-12-18
 
 ### Changed
 - Migrate: an account's IMAP copy opens at most `advanced.threads` fetch connections (still 4 at most), so `advanced.threads = 1` copies over one connection
