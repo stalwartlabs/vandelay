@@ -25,6 +25,7 @@ use vandelay_migrate::flow::id::StepId;
 use vandelay_migrate::flow::msg::Msg;
 use vandelay_migrate::flow::session::Session;
 use vandelay_migrate::flow::value::FieldEdit;
+use vandelay_migrate::flow::view::{Block, Issue, Level};
 use vandelay_migrate::jobs::AccountId;
 use vandelay_migrate::plan::{Plan, Scope, is_slot_key};
 use vandelay_migrate::project::atomic::{Access, write_atomic};
@@ -185,8 +186,48 @@ impl Slot {
         self.writes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub fn edit(&self, actor: &Actor, step: StepId, edits: Vec<FieldEdit>) -> Response {
-        self.write(actor, Request::Edit { step, edits })
+    pub fn edit(&self, actor: &Actor, step: StepId, mut edits: Vec<FieldEdit>) -> Response {
+        let _writing = self.writing();
+        let response = self.write_held(
+            actor,
+            Request::Edit {
+                step,
+                edits: edits.clone(),
+            },
+        );
+        let hidden: Vec<Issue> = match &response {
+            Response::Step(view) => view
+                .issues
+                .iter()
+                .filter_map(|issue| match issue.field {
+                    Some(field)
+                        if issue.level == Level::Error
+                            && issue.msg == Msg::IssueNotVisible
+                            && edits.iter().any(|edit| edit.field == field)
+                            && !view.blocks.iter().any(|block| {
+                                matches!(block, Block::Fields { fields, .. }
+                                    if fields.iter().any(|shown| shown.id == field))
+                            }) =>
+                    {
+                        Some(Issue {
+                            level: Level::Warn,
+                            ..issue.clone()
+                        })
+                    }
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        if hidden.is_empty() {
+            return response;
+        }
+        edits.retain(|edit| hidden.iter().all(|issue| issue.field != Some(edit.field)));
+        let mut response = self.write_held(actor, Request::Edit { step, edits });
+        if let Response::Step(view) = &mut response {
+            view.issues.extend(hidden);
+        }
+        response
     }
 
     pub fn override_account(
@@ -201,6 +242,10 @@ impl Slot {
 
     pub fn write(&self, actor: &Actor, request: Request) -> Response {
         let _writing = self.writing();
+        self.write_held(actor, request)
+    }
+
+    fn write_held(&self, actor: &Actor, request: Request) -> Response {
         match self.current() {
             Ok(link) => self.request_on(link, actor, request),
             Err(error) => Response::Error(Box::new(error)),
