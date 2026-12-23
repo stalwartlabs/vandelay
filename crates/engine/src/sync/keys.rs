@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::hash::Hash;
 use std::str;
 
 use serde::ser::{Serialize, Serializer};
@@ -17,6 +18,7 @@ use crate::archive::LocalId;
 const FIELD_SEPARATOR: &[u8] = b"\x1f";
 const MESSAGE_ID_SEPARATOR: &str = "\x1f";
 const KEY_LEN: usize = 32;
+const MAX_SCANNED_GROUPS: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Key32(pub [u8; KEY_LEN]);
@@ -237,8 +239,58 @@ impl<B> LocalGroup<B> {
 }
 
 #[derive(Debug)]
+struct Positions<B>(HashMap<B, usize>);
+
+#[derive(Debug)]
+struct KeyGroups<B> {
+    groups: SmallVec<[LocalGroup<B>; 1]>,
+    positions: Option<Box<Positions<B>>>,
+}
+
+impl<B> Default for KeyGroups<B> {
+    fn default() -> KeyGroups<B> {
+        KeyGroups {
+            groups: SmallVec::new(),
+            positions: None,
+        }
+    }
+}
+
+impl<B: Copy + Eq + Hash> KeyGroups<B> {
+    fn position(&self, blob: B) -> Option<usize> {
+        match &self.positions {
+            Some(positions) => positions.0.get(&blob).copied(),
+            None => self.groups.iter().position(|g| g.blob == blob),
+        }
+    }
+
+    fn insert(&mut self, blob: B, local: LocalId, kind: CopyKind) {
+        if let Some(group) = self.position(blob).and_then(|at| self.groups.get_mut(at)) {
+            group.add(local, kind);
+            return;
+        }
+        let at = self.groups.len();
+        self.groups.push(LocalGroup {
+            lead: local,
+            blob,
+            kind,
+            kept: SmallVec::from_elem(local, 1),
+            left_out: SmallVec::new(),
+        });
+        if let Some(positions) = &mut self.positions {
+            positions.0.insert(blob, at);
+        } else if self.groups.len() > MAX_SCANNED_GROUPS {
+            let positions = self.groups.iter().enumerate();
+            self.positions = Some(Box::new(Positions(
+                positions.map(|(at, g)| (g.blob, at)).collect(),
+            )));
+        }
+    }
+}
+
+#[derive(Debug)]
 pub struct LocalGroups<B> {
-    by_key: HashMap<EmailKey, SmallVec<[LocalGroup<B>; 1]>>,
+    by_key: HashMap<EmailKey, KeyGroups<B>>,
 }
 
 impl<B> Default for LocalGroups<B> {
@@ -249,31 +301,24 @@ impl<B> Default for LocalGroups<B> {
     }
 }
 
-impl<B: Copy + Eq> LocalGroups<B> {
+impl<B: Copy + Eq + Hash> LocalGroups<B> {
     pub fn insert(&mut self, key: EmailKey, blob: B, local: LocalId, kind: CopyKind) {
-        let groups = self.by_key.entry(key).or_default();
-        match groups.iter_mut().find(|g| g.blob == blob) {
-            Some(group) => group.add(local, kind),
-            None => groups.push(LocalGroup {
-                lead: local,
-                blob,
-                kind,
-                kept: SmallVec::from_elem(local, 1),
-                left_out: SmallVec::new(),
-            }),
-        }
+        self.by_key
+            .entry(key)
+            .or_default()
+            .insert(blob, local, kind);
     }
 
     pub fn contains(&self, key: &EmailKey, blob: B) -> bool {
         self.by_key
             .get(key)
-            .is_some_and(|groups| groups.iter().any(|g| g.blob == blob))
+            .is_some_and(|bucket| bucket.position(blob).is_some())
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&EmailKey, &[LocalGroup<B>])> {
         self.by_key
             .iter()
-            .map(|(key, groups)| (key, groups.as_slice()))
+            .map(|(key, bucket)| (key, bucket.groups.as_slice()))
     }
 }
 

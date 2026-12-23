@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [2.0.4] - Unreleased
+
+### Fixed
+- Export: an archive with very many different messages under one match key (typically messages without a `Message-ID` that also share sender, subject, date and recipients) kept a CPU core busy for hours before the first email was sent, because every message was compared with all earlier ones under that key; they are now looked up through an index (fixes #75)
+
 ## [2.0.3] - 2026-12-18
 
 ### Changed
