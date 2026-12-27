@@ -19,6 +19,8 @@ macro_rules! windows_zones {
         #[cfg(all(test, vandelay_tests))]
         const WINDOWS_NAMES: &[&str] = &[$($windows,)+];
 
+        pub(crate) const WINDOWS_ZONES: &[&str] = &[$($iana,)+];
+
         impl ZoneId<'_> {
             pub fn windows_iana(self) -> Option<&'static str> {
                 hashify::map_ignore_case!(

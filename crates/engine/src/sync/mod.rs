@@ -16,6 +16,7 @@ pub mod pool;
 pub mod run;
 pub mod tree;
 pub mod vanish;
+pub mod zones;
 
 use std::path::{Path, PathBuf};
 

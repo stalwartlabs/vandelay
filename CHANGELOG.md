@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file. This projec
 ### Fixed
 - Export: an archive with very many different messages under one match key (typically messages without a `Message-ID` that also share sender, subject, date and recipients) kept a CPU core busy for hours before the first email was sent, because every message was compared with all earlier ones under that key; they are now looked up through an index (fixes #75)
 - Maildir: messages that Dovecot stores compressed (`mail_compress`, formerly the `zlib` plugin; gzip, bzip2, zstd and lz4) were archived as the compressed bytes, without headers or a match key, and exported as unreadable emails; they are now decompressed, and one that cannot be is reported as failed. Import an affected Maildir into a new archive, as messages already archived are not read again (fixes #76)
+- CalDAV and Google Takeout: events whose time zone has a name only the source knows (for example `TZID:Custom` with its own `VTIMEZONE`) lost their time zone, so clients showed them in the viewer's local time and a series ending at a UTC time could lose its last date; the zone is now replaced by the IANA zone with the same rules. When none matches, the event is kept as before and a warning per calendar names the zone and the number of events. Events already on the target are not changed: delete them there, import the source into a new archive and export it again
 
 ## [2.0.3] - 2026-12-18
 

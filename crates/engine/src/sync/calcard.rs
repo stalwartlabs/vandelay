@@ -13,6 +13,7 @@ use calcard::vcard::VCard;
 use serde_json::{Map, Value};
 
 use crate::archive::rows::EventDataType;
+use crate::sync::zones::{SourceZones, UndefinedZones};
 
 const MAX_INVALID_LINE_CHARS: usize = 80;
 
@@ -103,9 +104,13 @@ enum EntryKind {
 }
 
 impl JsCalendarEntry {
-    pub fn parse_all(text: &str) -> Result<Vec<JsCalendarEntry>, CalcardError> {
-        let ical = ICalendar::parse(LineBreaks::normalize(text))
+    pub fn parse_all(
+        text: &str,
+        undefined: &mut UndefinedZones,
+    ) -> Result<Vec<JsCalendarEntry>, CalcardError> {
+        let mut ical = ICalendar::parse(LineBreaks::normalize(text))
             .map_err(|e| CalcardError::ICalParse(CalcardError::describe(e)))?;
+        ical.adopt_iana_zones(undefined);
         let js = ical.into_jscalendar::<String, String>();
         let value: Value = serde_json::from_str(&js.to_string_pretty())?;
         let mut out = Vec::new();

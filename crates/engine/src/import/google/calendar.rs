@@ -15,6 +15,7 @@ use crate::gmail::GmailError;
 use crate::import::Upserted;
 use crate::sync::TypeCounts;
 use crate::sync::calcard::JsCalendarEntry;
+use crate::sync::zones::UndefinedZones;
 use crate::types::ObjectType;
 
 use super::api::GoogleApi;
@@ -332,7 +333,7 @@ impl GoogleCoordinator<'_> {
         text: &str,
         counts: &mut TypeCounts,
     ) -> Result<(), Error> {
-        let entries = JsCalendarEntry::parse_all(text)
+        let entries = JsCalendarEntry::parse_all(text, &mut UndefinedZones::default())
             .map_err(|e| Error::Partial(format!("iCalendar parse: {e}")))?;
         let Some(mut first) = entries.into_iter().next() else {
             return Err(Error::Partial("iCalendar contained no entries".to_owned()));

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::{mem, slice, str};
@@ -25,6 +26,7 @@ use crate::net::http::LoggedUrl;
 use crate::sync::calcard::{ExtractedFields, JsCalendarEntry, JsContact, SyntheticUid};
 use crate::sync::pool::{Pool, Weight};
 use crate::sync::vanish::{Children, OnRowError, VanishedSweep};
+use crate::sync::zones::UndefinedZones;
 use crate::sync::{RunOptions, TypeCounts};
 
 use super::MAX_DAV_CONNECTIONS;
@@ -87,6 +89,7 @@ impl ItemSync<'_> {
             container,
             url,
             local,
+            undefined_zones: RefCell::default(),
             pass: Pass::First,
         };
         collection.reconcile(server, counts)
@@ -159,6 +162,7 @@ impl ItemSync<'_> {
             container,
             url,
             local: HashMap::new(),
+            undefined_zones: RefCell::default(),
             pass: Pass::Settle,
         };
         collection.settle(deferred, counts)
@@ -262,6 +266,7 @@ struct CollectionItems<'a> {
     container: LocalId,
     url: String,
     local: HashMap<String, DavItem>,
+    undefined_zones: RefCell<UndefinedZones>,
     pass: Pass,
 }
 
@@ -346,6 +351,19 @@ impl CollectionItems<'_> {
         if to_fetch.is_empty() {
             return Ok(());
         }
+        let fetched = self.fetch_items(to_fetch, counts, deferred);
+        self.undefined_zones
+            .take()
+            .warn(&self.sync.options.logger, self.href);
+        fetched
+    }
+
+    fn fetch_items(
+        &self,
+        to_fetch: Vec<ServerItem>,
+        counts: &mut TypeCounts,
+        deferred: &mut Vec<Deferred>,
+    ) -> Result<(), Error> {
         let server = match self.sync.origin {
             ItemOrigin::Server(server) => server,
             ItemOrigin::Files(root) => return self.store_files(root, to_fetch, counts, deferred),
@@ -752,7 +770,7 @@ impl CollectionItems<'_> {
         href: &str,
         raw: &str,
     ) -> Result<(LocalId, Upserted), Error> {
-        let entries = JsCalendarEntry::parse_all(raw)
+        let entries = JsCalendarEntry::parse_all(raw, &mut self.undefined_zones.borrow_mut())
             .map_err(|e| Error::Partial(format!("iCalendar parse: {e}")))?;
         let total = entries.len();
         let Some(mut first) = entries.into_iter().next() else {

@@ -18,6 +18,7 @@ use crate::import::{Progress, Upserted};
 use crate::logging::Logger;
 use crate::sync::TypeCounts;
 use crate::sync::calcard::{CalcardError, ExtractedFields, JsCalendarEntry, SyntheticUid};
+use crate::sync::zones::UndefinedZones;
 use crate::types::ObjectType;
 
 const DEFAULT_CALENDAR: &str = "Imported";
@@ -42,7 +43,8 @@ impl CalendarFile {
                 return None;
             }
         };
-        let entries = match JsCalendarEntry::parse_all(&text) {
+        let mut undefined_zones = UndefinedZones::default();
+        let entries = match JsCalendarEntry::parse_all(&text, &mut undefined_zones) {
             Ok(v) => v,
             Err(CalcardError::NoEntries) => {
                 logger.warn(format_args!("{} has no events", path.display()));
@@ -54,6 +56,7 @@ impl CalendarFile {
                 return None;
             }
         };
+        undefined_zones.warn(logger, path.display());
         Some(CalendarFile {
             bytes: text.len() as u64,
             entries,
