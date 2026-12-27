@@ -39,6 +39,9 @@ age = "0.12.1"
 regex = "1.13.2"
 regex-syntax = "0.8.12"
 flate2 = "1.1.11"
+bzip2 = "0.6.1"
+zstd = { version = "0.14.6", default-features = false }
+lz4_flex = { version = "0.14.2", default-features = false, features = ["alloc", "safe-encode", "safe-decode"] }
 quick-xml = "0.42"
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 chrono-tz = { version = "0.10.4", default-features = false }

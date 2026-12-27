@@ -23,6 +23,7 @@ use crate::sync::TypeCounts;
 use crate::sync::dates::{MissingDate, Rfc3339};
 use crate::sync::emailmeta::EmailMeta;
 
+use super::compression::{Compression, DecompressError};
 use super::keywords::{MaildirFilename, Translation};
 use super::tree::is_dir_or_error;
 
@@ -63,6 +64,8 @@ pub(super) enum PresentOutcome {
 pub(super) enum InsertError {
     #[error("io: {0}")]
     Io(#[from] io::Error),
+    #[error("decompress {0}: {1}")]
+    Decompress(Compression, #[source] DecompressError),
     #[error("db: {0}")]
     Db(#[from] rusqlite::Error),
 }
@@ -199,11 +202,17 @@ impl StoredKeywords {
 
 impl FolderWriter<'_> {
     pub fn insert_new(&self, entry: &DiskEntry) -> Result<Option<LocalId>, InsertError> {
-        let bytes = fs::read(&entry.path)?;
+        let stored = fs::read(&entry.path)?;
         let translation = Translation::from_flags(&entry.flags, self.deleted);
         if translation.has_trashed_flag && self.deleted == DeletedMessages::Skip {
             return Ok(None);
         }
+        let bytes = match Compression::detect(&stored) {
+            Some(compression) => compression
+                .decompress(&stored)
+                .map_err(|e| InsertError::Decompress(compression, e))?,
+            None => stored,
+        };
         let EmailMeta {
             index,
             date: date_header,
