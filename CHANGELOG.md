@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [2.0.5] - Unreleased
+
+### Changed
+- Maildir: messages are archived in the order of their file names, which for most servers is the order of delivery, instead of the order in which the file system lists them. The numbers and rows of `vandelay inspect <archive> email` are now the same on every machine; existing archives keep the numbers they have
+
 ## [2.0.4] - 2026-12-27
 
 ### Fixed

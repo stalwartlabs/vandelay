@@ -136,6 +136,8 @@ impl DiskListing {
                 });
             }
         }
+        out.entries
+            .sort_unstable_by(|a, b| a.filename.cmp(&b.filename));
         Ok(out)
     }
 }

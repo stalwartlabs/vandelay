@@ -4978,7 +4978,7 @@ dependencies = [
 
 [[package]]
 name = "vandelay"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "clap",
  "ctrlc",
@@ -5000,7 +5000,7 @@ dependencies = [
 
 [[package]]
 name = "vandelay-connect"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "blake3",
  "csv",
@@ -5030,7 +5030,7 @@ dependencies = [
 
 [[package]]
 name = "vandelay-engine"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "aws-lc-rs",
  "blake3",
@@ -5069,7 +5069,7 @@ dependencies = [
 
 [[package]]
 name = "vandelay-migrate"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "age",
  "argon2",
@@ -5101,7 +5101,7 @@ dependencies = [
 
 [[package]]
 name = "vandelay-stalwart"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "argon2",
  "encodify",
@@ -5125,7 +5125,7 @@ dependencies = [
 
 [[package]]
 name = "vandelay-tui"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "clap",
  "hashify 0.3.2",
@@ -5143,7 +5143,7 @@ dependencies = [
 
 [[package]]
 name = "vandelay-web"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "aws-lc-rs",
  "axum",
