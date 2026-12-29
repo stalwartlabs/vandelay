@@ -354,6 +354,9 @@ fn outcome(tally: &ProvisionTally) -> Result<(), Error> {
             ),
         };
     }
+    if let Some(failure) = &tally.first_failure {
+        let _ = write!(text, "; first failure: {failure}");
+    }
     Err(Error::Partial(text))
 }
 

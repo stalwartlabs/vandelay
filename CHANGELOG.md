@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file. This projec
 ### Changed
 - Maildir: messages are archived in the order of their file names, which for most servers is the order of delivery, instead of the order in which the file system lists them. The numbers and rows of `vandelay inspect <archive> email` are now the same on every machine; existing archives keep the numbers they have
 
+### Fixed
+- Migrate: when Stalwart refuses an account, group, list, resource or domain, the error of the provisioning step now quotes the first refusal instead of only counting them, and every refusal is written to the audit log (`vandelay migrate audit`), where it stays after a later run succeeds (fixes #77)
+
 ## [2.0.4] - 2026-12-27
 
 ### Fixed

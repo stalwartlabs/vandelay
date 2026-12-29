@@ -43,6 +43,7 @@ const NO_CREDENTIAL: &str =
 const STALE_MEMBER: &str = "target member no longer in the source group: ";
 const UNRESOLVED_GROUP: &str = "membership not written: the group is no longer on the target";
 const PASS_FAILED: &str = "membership not written: the member pass failed: ";
+const FAILED: &str = "failed: ";
 const DROPPED_ALIASES: &str = "aliases not provisioned: ";
 const CLEAR_DOMAIN_ALIASES: &str = "DELETE FROM losses WHERE account = ?1 AND category = ?2 AND substr(detail, 1, length(?3)) = ?3";
 const UPSERT_OWNED: &str = "INSERT INTO provisioned (kind, key, target_id, origin, at) VALUES (?1, ?2, ?3, ?4, ?5) \
@@ -134,6 +135,7 @@ pub struct ProvisionTally {
     pub unconfirmed: u32,
     pub conflicts: u32,
     pub drifted: u32,
+    pub first_failure: Option<Box<str>>,
 }
 
 fn malformed(what: &'static str) -> ProjectError {
@@ -653,10 +655,19 @@ pub fn record_provisioned(
         };
         record_entry(tx, entry, applied, owner, &object, at)?;
         let failure = entry_failure(applied);
-        match failure {
+        match &failure {
             Some((FailureKind::Conflict, _)) => tally.conflicts += 1,
-            Some((FailureKind::TargetUnavailable, _)) => tally.unconfirmed += 1,
-            Some(_) => tally.failed += 1,
+            Some((kind, text)) => {
+                if *kind == FailureKind::TargetUnavailable {
+                    tally.unconfirmed += 1;
+                } else {
+                    tally.failed += 1;
+                }
+                audit(tx, &object, &format!("{FAILED}{text}"), at)?;
+                if tally.first_failure.is_none() {
+                    tally.first_failure = Some(format!("{object}: {text}").into_boxed_str());
+                }
+            }
             None => {}
         }
         let Some(snap) = snap else {
